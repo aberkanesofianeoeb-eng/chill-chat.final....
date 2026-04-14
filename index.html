@@ -1,0 +1,298 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Chill&chat speaking club</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        body {
+            font-family: 'Arial', sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            color: #333;
+        }
+        .container {
+            background: white;
+            padding: 40px;
+            border-radius: 20px;
+            box-shadow: 0 20px 40px rgba(0,0,0,0.1);
+            text-align: center;
+            max-width: 500px;
+            width: 90%;
+        }
+        h1 {
+            color: #4a5568;
+            margin-bottom: 30px;
+            font-size: 2.5em;
+        }
+        .qr-section {
+            margin: 30px 0;
+        }
+        .qr-code {
+            width: 200px;
+            height: 200px;
+            margin: 0 auto 20px;
+            background: #f7fafc;
+            border: 4px solid #e2e8f0;
+            border-radius: 15px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 3em;
+            color: #a0aec0;
+        }
+        input[type="text"] {
+            width: 100%;
+            padding: 15px;
+            font-size: 1.1em;
+            border: 2px solid #e2e8f0;
+            border-radius: 10px;
+            margin-bottom: 20px;
+            text-align: center;
+        }
+        input[type="text"]:focus {
+            outline: none;
+            border-color: #667eea;
+            box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+        }
+        button {
+            background: linear-gradient(135deg, #48bb78, #38a169);
+            color: white;
+            border: none;
+            padding: 15px 40px;
+            font-size: 1.2em;
+            border-radius: 50px;
+            cursor: pointer;
+            transition: transform 0.2s;
+            width: 100%;
+            margin-bottom: 10px;
+        }
+        button:hover {
+            transform: translateY(-2px);
+        }
+        button:disabled {
+            background: #a0aec0;
+            cursor: not-allowed;
+            transform: none;
+        }
+        .reset-btn {
+            background: linear-gradient(135deg, #ed8936, #dd6b20);
+            font-size: 1em;
+            padding: 10px 20px;
+            margin-top: 20px;
+            width: 100%;
+        }
+        .reset-btn:hover {
+            transform: translateY(-2px);
+        }
+        .result {
+            margin-top: 20px;
+            padding: 20px;
+            border-radius: 10px;
+            font-size: 1.3em;
+            font-weight: bold;
+            min-height: 60px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .winner {
+            background: linear-gradient(135deg, #48bb78, #38a169);
+            color: white;
+            animation: celebrate 1s ease-in-out infinite;
+        }
+        .loser {
+            background: #fed7d7;
+            color: #c53030;
+        }
+        .stats {
+            margin-top: 30px;
+            padding: 20px;
+            background: #f7fafc;
+            border-radius: 10px;
+        }
+        .stats h3 {
+            margin-bottom: 10px;
+            color: #4a5568;
+        }
+        .winner-display {
+            font-size: 1.5em;
+            color: #38a169;
+            font-weight: bold;
+            margin-top: 10px;
+        }
+        @keyframes celebrate {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.05); }
+        }
+        .scan-complete {
+            background: #bee3f8;
+            color: #2b6cb0;
+            border-radius: 10px;
+            padding: 15px;
+            margin-top: 20px;
+        }
+        @media (max-width: 480px) {
+            .container {
+                padding: 30px 20px;
+            }
+            h1 {
+                font-size: 2em;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Chill&chat speaking club</h1>
+        
+        <div class="qr-section">
+            <img src="https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=https://qrcode-final.vercel.app" alt="QR Code" class="qr-code">
+            <p style="color: #666; font-size: 1.1em;">Scan QR code with your phone</p>
+        </div>
+
+        <div id="registerForm">
+            <input type="text" id="participantName" placeholder="Enter your full name" maxlength="50">
+            <button onclick="registerParticipant()">Register & Check Result</button>
+        </div>
+
+        <div id="result" class="result" style="display: none;"></div>
+        <div id="scanComplete" class="scan-complete" style="display: none;">
+            ✅ Registration complete! Check your result below.
+        </div>
+
+        <div class="stats">
+            <h3>Live Stats</h3>
+            <div>Participants registered: <span id="totalCount">0</span>/20</div>
+            <div id="winnerInfo" style="display: none;">
+                <div>🎉 Winner:</div>
+                <div class="winner-display" id="winnerName"></div>
+            </div>
+        </div>
+
+        <button class="reset-btn" onclick="adminReset()">🔄 Reset Game</button>
+    </div>
+
+    <script>
+        let participants = JSON.parse(localStorage.getItem('chillchat_participants')) || [];
+        let gameComplete = localStorage.getItem('chillchat_complete') === 'true';
+
+        updateStats();
+
+        function registerParticipant() {
+            const nameInput = document.getElementById('participantName');
+            const name = nameInput.value.trim();
+            
+            if (!name) {
+                alert('Please enter your name');
+                return;
+            }
+
+            if (participants.length >= 20) {
+                showResult(false, name, true);
+                return;
+            }
+
+            participants.push({
+                name: name,
+                timestamp: Date.now(),
+                isWinner: false
+            });
+
+            if (participants.length === 1 && !gameComplete) {
+                participants[0].isWinner = true;
+                localStorage.setItem('chillchat_complete', 'true');
+                gameComplete = true;
+            }
+
+            localStorage.setItem('chillchat_participants', JSON.stringify(participants));
+            
+            nameInput.disabled = true;
+            document.querySelector('button:not(.reset-btn)').disabled = true;
+            document.getElementById('registerForm').style.opacity = '0.7';
+            document.getElementById('scanComplete').style.display = 'block';
+            
+            setTimeout(() => {
+                showResult(participants[participants.length - 1].isWinner, name);
+                updateStats();
+            }, 1000);
+        }
+
+        function showResult(isWinner, name, full = false) {
+            const resultDiv = document.getElementById('result');
+            
+            if (full && participants.length >= 20) {
+                resultDiv.innerHTML = `Sorry ${name}, all 20 spots filled!`;
+                resultDiv.className = 'result loser';
+            } else if (isWinner) {
+                resultDiv.innerHTML = `🎉 Congrats ${name}! You won a free session!`;
+                resultDiv.className = 'result winner';
+            } else {
+                resultDiv.innerHTML = `Sorry ${name}, you didn't win a free session. Try next time!`;
+                resultDiv.className = 'result loser';
+            }
+            
+            resultDiv.style.display = 'block';
+        }
+
+        function updateStats() {
+            document.getElementById('totalCount').textContent = participants.length;
+            
+            const winner = participants.find(p => p.isWinner);
+            const winnerInfo = document.getElementById('winnerInfo');
+            
+            if (winner) {
+                document.getElementById('winnerName').textContent = winner.name;
+                winnerInfo.style.display = 'block';
+            }
+        }
+
+        function adminReset() {
+            const password = prompt('Enter admin password:');
+            if (password === 'admin123') {
+                if (confirm('Are you sure you want to reset the game? All data will be cleared.')) {
+                    localStorage.removeItem('chillchat_participants');
+                    localStorage.removeItem('chillchat_complete');
+                    participants = [];
+                    gameComplete = false;
+                    
+                    document.getElementById('participantName').value = '';
+                    document.getElementById('participantName').disabled = false;
+                    document.querySelector('button:not(.reset-btn)').disabled = false;
+                    document.getElementById('registerForm').style.opacity = '1';
+                    document.getElementById('result').style.display = 'none';
+                    document.getElementById('scanComplete').style.display = 'none';
+                    document.getElementById('winnerInfo').style.display = 'none';
+                    
+                    updateStats();
+                    alert('Game reset successfully!');
+                }
+            } else {
+                alert('Incorrect password!');
+            }
+        }
+
+        if (participants.length >= 20) {
+            document.getElementById('registerForm').style.display = 'none';
+            document.getElementById('result').innerHTML = 'Event full! 20/20 participants registered.';
+            document.getElementById('result').className = 'result';
+            document.getElementById('result').style.display = 'block';
+        }
+
+        document.getElementById('participantName').addEventListener('keypress', function(e) {
+            if (e.key === 'Enter') {
+                registerParticipant();
+            }
+        });
+    </script>
+</body>
+</html>
